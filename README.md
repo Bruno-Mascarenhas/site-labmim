@@ -50,7 +50,7 @@ _O mesmo WebGIS no tema escuro: a preferência fica no navegador e os gráficos 
 
 Cada publicação traz ainda as páginas institucionais — início e equipe —, com identidade visual e SEO próprios.
 
-Quais dessas páginas existem é decidido publicação a publicação, no `pages.js` de cada uma. A UFBA publica as sete — as cinco de dados acima, mais início e equipe. O LEAL, que não tem câmera all-sky própria, publica as institucionais, os dois WebGIS, o monitoramento e a climatologia da estação dele, e reserva a rota de médias anuais do WRF, ainda em preparação e fora do sitemap.
+Quais dessas páginas existem é decidido publicação a publicação, no `pages.js` de cada uma. A UFBA publica as sete — as cinco de dados acima, mais início e equipe. O LEAL, que não tem câmera all-sky própria, publica as institucionais, os dois WebGIS, o monitoramento e a climatologia da estação dele, e um terceiro WebGIS, o de médias anuais do WRF, que mostra a média de cada hora local do dia e a cobertura do ano; por enquanto ele roda sobre dados de teste e fica fora do sitemap.
 
 ## Como rodar localmente
 
@@ -93,7 +93,7 @@ A lista completa dos scripts npm e dos atalhos do `Makefile` está em [CONTRIBUT
 
 ## De onde vêm os dados
 
-As previsões vêm do modelo WRF; as observações, dos instrumentos do laboratório.
+As previsões e as médias anuais vêm do modelo WRF. As observações vêm dos instrumentos do laboratório.
 O processamento científico pertence ao projeto `micrometeorology` e não faz parte
 do gerador estático. O acervo, as credenciais e a configuração da infraestrutura
 não são distribuídos com este repositório nem cobertos pela licença do código.
