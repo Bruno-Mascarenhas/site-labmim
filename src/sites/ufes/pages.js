@@ -43,7 +43,6 @@ module.exports = [
     },
     append: [siteSource("fragments/controls.html")],
     styles: [siteSource("styles/medias-anuais.css")],
-    
   }),
   page("climatology", {
     vendorScripts: ["assets/vendor/chartjs/chart.min.js?v=3.9.1"],
