@@ -26,6 +26,7 @@ const require = createRequire(import.meta.url);
 const siteRoot = path.join(root, "site");
 
 const { chromium } = require("playwright");
+const { isPrivatePath } = require("./site-builder/operational-paths.js");
 
 const VIEWPORTS = [
   { w: 1920, h: 937, name: "1080p maximizado" },
@@ -62,9 +63,22 @@ const MIME = {
 
 function serve() {
   const server = http.createServer((request, response) => {
-    const url = new URL(request.url, "http://127.0.0.1");
-    const target = path.join(siteRoot, decodeURIComponent(url.pathname));
-    if (!target.startsWith(siteRoot) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
+    } catch (error) {
+      if (!(error instanceof URIError || error.code === "ERR_INVALID_URL")) throw error;
+      response.writeHead(400).end();
+      return;
+    }
+    const target = path.join(siteRoot, pathname);
+    if (
+      isPrivatePath(pathname) ||
+      !target.startsWith(`${siteRoot}${path.sep}`) ||
+      !fs.existsSync(target) ||
+      fs.realpathSync(target) !== target ||
+      !fs.statSync(target).isFile()
+    ) {
       response.writeHead(404).end();
       return;
     }
@@ -594,6 +608,9 @@ for (const name of pages) {
   const viewports = webgis ? [...VIEWPORTS, ...WEBGIS_VIEWPORTS] : VIEWPORTS;
   measuredViewports += viewports.length;
   const page = await browser.newPage();
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === base ? route.continue() : route.abort()
+  );
   page.on("pageerror", (error) => failures.push([name, "-", "-", "erro de página", String(error).slice(0, 90)]));
   for (const run of sameWidthRuns(viewports)) {
     await page.setViewportSize({ width: run[0].w, height: run[0].h });

@@ -2,6 +2,9 @@ AddDefaultCharset UTF-8
 
 Options -Indexes -MultiViews
 RewriteEngine On
+RewriteRule "(^|/)\.(?!well-known(?:/|$))" - [F,END,NC]
+RewriteRule "(?:~|\.(?:bak|old|orig|swp|tmp|log|env|sql))$" - [F,END,NC]
+
 RewriteCond %{REQUEST_URI} ^/(Monitoramento|Climatologia|Ceu)(/|$) [NC]
 RewriteCond %{HTTP:Sec-Fetch-Site} !^same-origin$ [OR]
 RewriteCond %{HTTP:Sec-Fetch-Mode} !^(cors|same-origin|no-cors)$ [OR]
@@ -95,7 +98,7 @@ ErrorDocument 404 /404.html
   # only style attributes (Leaflet, style="display:none"). data: in img-src is
   # the favicon and the navbar-toggler icon, the OSM hosts are the map tiles,
   # frame-src is the Google Maps iframe.
-  Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.osm.org https://*.tile.openstreetmap.org; font-src 'self'; connect-src 'self'; frame-src https://www.google.com; upgrade-insecure-requests"
+  Header always set Content-Security-Policy "default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.osm.org https://*.tile.openstreetmap.org; font-src 'self'; connect-src 'self'; frame-src https://www.google.com; upgrade-insecure-requests"
 
   # The pipeline REUSES the same file names on every run, so the browser may
   # never trust an old copy without revalidating. The .bin series are kept OUT of

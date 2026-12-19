@@ -49,9 +49,14 @@ function isOperationalPath(relativePath, { directories, files }) {
   return directories.some((directory) => normalized === directory || normalized.startsWith(`${directory}/`));
 }
 
+function isPrivatePath(relativePath) {
+  return /(?:^|[/\\])\.|(?:~|\.(?:bak|old|orig|swp|tmp|log|env|sql))$/i.test(relativePath);
+}
+
 module.exports = {
   DEFAULT_GRAPHS_DIRECTORY,
   publicationOperationalPaths,
   allOperationalPaths,
   isOperationalPath,
+  isPrivatePath,
 };

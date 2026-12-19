@@ -117,9 +117,12 @@ async function openPage(page, name, overrides = {}, pageOrigin = origin) {
     const url = new URL(route.request().url());
     requested.push(url.pathname);
     if (url.origin !== pageOrigin) return route.abort();
+    if (url.pathname.startsWith("/Ceu/") && /\.(jpg|png)$/.test(url.pathname)) {
+      return route.fulfill({ path: path.join(siteRoot, "assets/vendor/leaflet/images/marker-icon.png") });
+    }
     const fixture = pageFixtures[url.pathname];
     if (fixture) return route.fulfill({ json: fixture });
-    if (/^\/(Monitoramento|Climatologia|Ceu)\//.test(url.pathname)) return route.fulfill({ status: 404 });
+    if (/^\/(Monitoramento|Climatologia|Ceu|JSON|GeoJSON)\//.test(url.pathname)) return route.fulfill({ status: 404 });
     const file = path.resolve(siteRoot, `.${url.pathname}`);
     if (!file.startsWith(`${siteRoot}${path.sep}`)) return route.abort();
     await route.fulfill({ path: file });
@@ -176,7 +179,7 @@ test("estimativa da imagem usa os dados do quadro sem depender do cartão do mod
       version: "fixture",
       captured_at: "2026-01-01T12:00:00",
       status: { scored: true },
-      image: { file: "../assets/vendor/leaflet/images/marker-icon.png" },
+      image: { file: "allsky.jpg" },
       prediction: { dhi_w_m2: 40, kindex: 0.75, sky: { condition: 4 } },
     },
   });
@@ -190,7 +193,7 @@ test("imagem sem previsão disponível não exibe estimativas de modelo", async 
       version: "fixture",
       captured_at: "2026-01-01T12:00:00",
       status: { scored: false },
-      image: { file: "../assets/vendor/leaflet/images/marker-icon.png" },
+      image: { file: "allsky.jpg" },
     },
   });
   await page.locator("#ceuMediaBruto img").waitFor({ state: "visible" });
@@ -198,15 +201,13 @@ test("imagem sem previsão disponível não exibe estimativas de modelo", async 
   await expect(page.locator("#ceuModelos")).toBeHidden();
 });
 
-const LEAFLET_IMAGES = "../assets/vendor/leaflet/images";
-
 function twoModelFrame({ sensor = {} } = {}) {
   const imageOnly = { dhi_w_m2: 66.2, kindex: 0.993, sky: { condition: 4 } };
   return {
     version: "fixture",
     captured_at: "2026-01-01T12:00:00",
     status: { scored: true },
-    image: { file: `${LEAFLET_IMAGES}/marker-icon.png` },
+    image: { file: "allsky.jpg" },
     prediction: imageOnly,
     models: [
       {
@@ -215,9 +216,9 @@ function twoModelFrame({ sensor = {} } = {}) {
         available: true,
         prediction: imageOnly,
         maps: {
-          features: { file: `${LEAFLET_IMAGES}/marker-shadow.png`, sha256_12: "featuresimg" },
+          features: { file: "features_image_only.png", sha256_12: "featuresimg" },
           sensitivity: {
-            file: `${LEAFLET_IMAGES}/marker-icon-2x.png`,
+            file: "sensitivity_image_only.png",
             sha256_12: "sensitivity1",
             target: "dhi",
             full_strength_change: 6.05,
@@ -232,8 +233,8 @@ function twoModelFrame({ sensor = {} } = {}) {
         prediction: { dhi_w_m2: 68, kindex: null, sky: null },
         measured: { ghi_w_m2: 519.8 },
         maps: {
-          features: { file: `${LEAFLET_IMAGES}/layers.png`, sha256_12: "featuresghi1" },
-          sensitivity: { file: `${LEAFLET_IMAGES}/layers-2x.png`, sha256_12: "sensitivity2", target: "dhi" },
+          features: { file: "features_image_ghi.png", sha256_12: "featuresghi1" },
+          sensitivity: { file: "sensitivity_image_ghi.png", sha256_12: "sensitivity2", target: "dhi" },
         },
         ...sensor,
       },
@@ -282,7 +283,7 @@ test("a camada Padrões sobrepõe à foto o mapa do modelo só imagem", async ({
 
   await page.locator('#ceuVisorCamada [data-choice="features"]').click();
 
-  await expect(page.locator("#ceuMediaBruto .sky-frame-overlay")).toHaveAttribute("src", /marker-shadow\.png/);
+  await expect(page.locator("#ceuMediaBruto .sky-frame-overlay")).toHaveAttribute("src", /features_image_only\.png/);
 });
 
 test("escolher o modelo com sensores troca o mapa sobreposto", async ({ page }) => {
@@ -291,7 +292,7 @@ test("escolher o modelo com sensores troca o mapa sobreposto", async ({ page }) 
 
   await page.locator('#ceuVisorModelo [data-choice="image_ghi"]').click();
 
-  await expect(page.locator("#ceuMediaBruto .sky-frame-overlay")).toHaveAttribute("src", /layers\.png/);
+  await expect(page.locator("#ceuMediaBruto .sky-frame-overlay")).toHaveAttribute("src", /features_image_ghi\.png/);
 });
 
 test("a camada com mistura em 100% continua por cima da foto", async ({ page }) => {
@@ -331,9 +332,9 @@ test("um quadro publicado sem mapa de padrões não oferece essa camada", async 
       version: "fixture",
       captured_at: "2026-01-01T12:00:00",
       status: { scored: true },
-      image: { file: `${LEAFLET_IMAGES}/marker-icon.png` },
+      image: { file: "allsky.jpg" },
       prediction: { dhi_w_m2: 40, kindex: 0.75, sky: { condition: 4 } },
-      attribution: { file: `${LEAFLET_IMAGES}/marker-shadow.png`, sha256_12: "attribution1" },
+      attribution: { file: "attribution.png", sha256_12: "attribution1" },
     },
   });
 
@@ -539,4 +540,104 @@ test("reativar o botão na página não exporta observações da climatologia", 
     button.disabled = false;
     button.click();
   });
+});
+
+test("climatologia não solicita arquivos fora do diretório de dados", async ({ page }) => {
+  // Arrange
+  const manifest = fixtures["/Climatologia/manifest.json"];
+  const variable = { ...manifest.variables[0], file: "../Monitoramento/monitoring.json" };
+
+  // Act
+  const requested = await openPage(page, "climatologia.html", {
+    "/Climatologia/manifest.json": { ...manifest, variables: [variable] },
+  });
+  await page
+    .locator("#climaStatus")
+    .filter({ hasText: /não puderam ser lidos/ })
+    .waitFor({ timeout: 3000 });
+
+  // Assert
+  expect(requested).not.toContain("/Monitoramento/monitoring.json");
+});
+
+test("foto do céu ignora caminhos fora do diretório de imagens", async ({ page }) => {
+  // Arrange
+  const frame = twoModelFrame();
+  frame.image.file = "../assets/vendor/leaflet/images/marker-icon.png";
+
+  // Act
+  await openPage(page, "ceu.html", { "/Ceu/frame.json": frame });
+
+  // Assert
+  await expect(page.locator(".sky-frame-photo")).toHaveAttribute("src", /^Ceu\/allsky\.jpg\?/);
+});
+
+test("céu omite camada cujo arquivo aponta para um subdiretório", async ({ page }) => {
+  // Arrange
+  const frame = twoModelFrame({ sensor: sensorWaiting });
+  frame.models[0].maps.features.file = "research/features.png";
+
+  // Act
+  await openPage(page, "ceu.html", { "/Ceu/frame.json": frame });
+  await page.locator(".sky-frame-photo").waitFor();
+
+  // Assert
+  await expect(page.locator('#ceuVisorCamada [data-choice="features"]')).toHaveCount(0);
+});
+
+test("editor solar descarta parâmetros não numéricos do armazenamento local", async ({ page }) => {
+  // Arrange
+  await page.addInitScript(() => {
+    localStorage.setItem("meteoMapCustomParameters", JSON.stringify({ solar_panelEfficiency: "18 por cento" }));
+  });
+  const grid = { format: "grid-edges-v1", shape: [1, 1], lon_edges: [-40, -37], lat_edges: [-14, -11] };
+
+  // Act
+  await openPage(page, "potenciais_energeticos.html", {
+    "/JSON/manifest.json": { version: "fixture", index_min: 7, index_max: 7 },
+    "/GeoJSON/D01.grid.json": grid,
+    "/JSON/D01_SWDOWN_007.json": { values: [500] },
+  });
+  await page.locator("#map").press("Enter");
+
+  // Assert
+  await expect(page.locator(".parameter-solar-panelEfficiency")).toHaveValue("");
+});
+
+test("resumo do mapa não busca dados em outro diretório indicado pelo manifesto", async ({ page }) => {
+  // Arrange
+  const features = {
+    domain_summary: { format: "domain-summary-v1", template: "Ceu/{domain}_{variable}.summary.json" },
+  };
+
+  // Act
+  const requested = await openPage(page, "potenciais_energeticos.html", {
+    "/JSON/manifest.json": { version: "fixture", index_max: 7, features },
+    "/JSON/D01_SWDOWN_007.json": { values: [500] },
+  });
+  const toggle = page.locator("#variableOverviewToggle");
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  await page
+    .locator("#variablePreviewStats .variable-preview-stat")
+    .first()
+    .waitFor({ state: "attached", timeout: 4000 });
+
+  // Assert
+  expect(requested).not.toContain("/Ceu/D01_SWDOWN.summary.json");
+});
+
+test("mapa ignora a camada de isóbaras quando o identificador contém caminho", async ({ page }) => {
+  // Arrange
+  const features = { isobar_overlay: { variable: "dados/ISOBARS", draw_over: ["TEMP"] } };
+
+  // Act
+  const firstFrame = page.waitForResponse("**/JSON/D01_TEMP_007.json?v=fixture");
+  await openPage(page, "mapas_interativos.html", {
+    "/JSON/manifest.json": { version: "fixture", index_max: 7, features },
+    "/JSON/D01_TEMP_007.json": { values: [25] },
+  });
+  await firstFrame;
+
+  // Assert
+  await expect(page.locator("#isobarLayerToggle")).toBeHidden();
 });

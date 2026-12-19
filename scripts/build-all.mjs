@@ -12,7 +12,7 @@ const { defaultPublication, discoverPublications } = require("./site-builder/pub
 const { publicationAssetSources } = require("./site-builder/assets.js");
 const { htmlReferences, cssReferences, isExternalReference, assetKey } = require("./site-builder/references.js");
 const { finishWithFailure, makeRestore, installSignalRestore } = require("./site-builder/cli.js");
-const { allOperationalPaths, isOperationalPath } = require("./site-builder/operational-paths.js");
+const { allOperationalPaths, isOperationalPath, isPrivatePath } = require("./site-builder/operational-paths.js");
 const publications = discoverPublications(root);
 const providedAssets = new Set(publicationAssetSources(publications).keys());
 const defaultSite = defaultPublication(publications);
@@ -176,6 +176,8 @@ function copyBundle(publication, candidateAssets) {
       if (!relative) return true;
       const normalized = relative.split(path.sep).join("/");
       if (isOperationalData(relative)) return false;
+      if (normalized !== ".htaccess" && isPrivatePath(normalized)) return false;
+      if (fs.lstatSync(source).isSymbolicLink()) return false;
       if (buildInputAssets.has(normalized)) return false;
       return !foreign.has(normalized);
     },

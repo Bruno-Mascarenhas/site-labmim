@@ -646,9 +646,8 @@
     return block && typeof block === "object" ? block : null;
   }
 
-  function frameFileName(name, fallback) {
-    const block = frameSection(name);
-    return text(block && block.file, fallback);
+  function validFrameFile(file) {
+    return typeof file === "string" && /^[a-z0-9_][a-z0-9_-]*\.(?:jpe?g|png)$/i.test(file);
   }
 
   function frameCacheToken(block) {
@@ -657,7 +656,9 @@
   }
 
   function frameUrl(name, fallback) {
-    return `${state.base}/${frameFileName(name, fallback)}?${frameCacheToken(frameSection(name))}`;
+    const block = frameSection(name);
+    const file = validFrameFile(block?.file) ? block.file : fallback;
+    return `${state.base}/${file}?${frameCacheToken(block)}`;
   }
 
   function frameAlt(name, fallback) {
@@ -742,7 +743,7 @@
 
   function modelMap(model, layer) {
     const meta = model && model.maps && model.maps[layer];
-    return meta && typeof meta === "object" && typeof meta.file === "string" && meta.file ? meta : null;
+    return validFrameFile(meta?.file) ? meta : null;
   }
 
   function mapUrl(meta) {

@@ -896,6 +896,10 @@ class ChartsManager {
 
   _artifactUrl(template, domain, variableId) {
     const path = template.replace("{domain}", domain).replace("{variable}", variableId);
+    const prefix = `${window.SITE_RUNTIME_CONFIG.data.valuesBase}/`;
+    if (!path.startsWith(prefix) || !/^[a-z0-9_-]+\.(?:summary\.json|series\.bin)$/i.test(path.slice(prefix.length))) {
+      throw new Error("Caminho de dados WRF inválido.");
+    }
     return this.app?.dataUrl ? this.app.dataUrl(path) : path;
   }
 

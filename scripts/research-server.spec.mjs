@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test as base } from "playwright/test";
+import { isPrivatePath } from "./site-builder/operational-paths.js";
 
 const SERVER_READY_TIMEOUT_MS = 15000;
 const SERVER_READY_POLL_MS = 100;
@@ -40,6 +41,8 @@ const blockedFiles = [
   "Monitoramento/archive.parquet",
 ];
 
+const privateFiles = [".env", "assets/.config/local.json", "JSON/manifest.json.bak", "index.html~"];
+
 const wrfFiles = ["JSON/manifest.json", "JSON/D01_TEMP.series.bin", "GeoJSON/D01.grid.json"];
 
 async function waitUntilServing(origin) {
@@ -72,7 +75,7 @@ const test = base.extend({
       const docker = (args) => execFileSync("docker", [...args], { encoding: "utf8" }).trim();
       try {
         const root = path.join(directory, "htdocs");
-        for (const file of [...publicFiles, ...blockedFiles, ...wrfFiles]) {
+        for (const file of [...publicFiles, ...blockedFiles, ...privateFiles, ...wrfFiles]) {
           const target = path.join(root, file);
           mkdirSync(path.dirname(target), { recursive: true });
           writeFileSync(target, "synthetic fixture");
@@ -165,4 +168,39 @@ test("servidor recusa cliente sem cabeçalhos de navegação", async ({ request,
 test("WRF mantém consultas parciais de séries binárias", async ({ request, serverOrigin }) => {
   const response = await request.get(`${serverOrigin}/JSON/D01_TEMP.series.bin`, { headers: { Range: "bytes=0-8" } });
   expect(response.status()).toBe(206);
+});
+
+for (const file of privateFiles) {
+  test(`filtro de publicação identifica arquivo privado em ${file}`, () => {
+    // Arrange
+    const relativePath = path.normalize(file);
+
+    // Act
+    const blocked = isPrivatePath(relativePath);
+
+    // Assert
+    expect(blocked).toBe(true);
+  });
+
+  test(`servidor impede acesso a arquivos locais e de backup em ${file}`, async ({ request, serverOrigin }) => {
+    // Arrange
+    const url = `${serverOrigin}/${file}`;
+
+    // Act
+    const response = await request.get(url);
+
+    // Assert
+    expect(response.status()).toBe(403);
+  });
+}
+
+test("política de conteúdo restringe folhas de estilo à própria origem", async ({ request, serverOrigin }) => {
+  // Arrange
+  const url = `${serverOrigin}/index.html`;
+
+  // Act
+  const response = await request.get(url);
+
+  // Assert
+  expect(response.headers()["content-security-policy"]).toContain("style-src-elem 'self'");
 });

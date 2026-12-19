@@ -736,7 +736,9 @@ class MeteoMapManager {
   loadCustomParameters() {
     try {
       const saved = JSON.parse(localStorage.getItem("meteoMapCustomParameters"));
-      this.customParameters = saved && typeof saved === "object" ? saved : {};
+      this.customParameters = Object.fromEntries(
+        Object.entries(saved ?? {}).filter(([, value]) => Number.isFinite(value))
+      );
     } catch (e) {
       console.warn("Error loading custom parameters:", e);
       this.customParameters = {};
@@ -747,14 +749,7 @@ class MeteoMapManager {
     const key = `${variableType}_${paramName}`;
     const customValue = this.customParameters[key];
 
-    if (customValue !== undefined && customValue !== null && customValue !== "") {
-      const numValue = parseFloat(customValue);
-      if (!isNaN(numValue)) {
-        return numValue;
-      }
-    }
-
-    return null;
+    return Number.isFinite(customValue) ? customValue : null;
   }
 
   setCustomParameter(variableType, paramName, value) {
@@ -763,9 +758,8 @@ class MeteoMapManager {
     if (value === null || value === undefined || value === "") {
       delete this.customParameters[key];
     } else {
-      const numValue = parseFloat(value);
-      if (!isNaN(numValue)) {
-        this.customParameters[key] = numValue;
+      if (Number.isFinite(value)) {
+        this.customParameters[key] = value;
       } else {
         console.warn(`[PARAM SAVE] Invalid value for ${key}: "${value}", removing`);
         delete this.customParameters[key];
@@ -852,8 +846,7 @@ class MeteoMapManager {
         `;
 
     params.forEach((param) => {
-      const customValue = this.customParameters[`${variableType}_${param.name}`];
-      const displayValue = customValue !== undefined && customValue !== null ? customValue.toString() : "";
+      const displayValue = this.getCustomParameter(variableType, param.name) ?? "";
 
       html += `
                 <div class="parameter-item">
@@ -914,8 +907,8 @@ class MeteoMapManager {
       return;
     }
 
-    const numValue = parseFloat(value);
-    if (isNaN(numValue)) {
+    const numValue = Number(value);
+    if (!Number.isFinite(numValue)) {
       console.warn(`[PARAM UPDATE] Invalid value for ${paramName}: "${value}". Using default.`);
       input.value = "";
       this.setCustomParameter(variableType, paramName, null);
@@ -1843,6 +1836,8 @@ class MeteoMapManager {
 
   isobarOverlay() {
     const feature = this.timeline.features?.isobar_overlay;
+    if (feature?.variable != null && (typeof feature.variable !== "string" || !/^[a-z0-9_]+$/i.test(feature.variable)))
+      return null;
     return feature && Array.isArray(feature.draw_over) ? feature : null;
   }
 

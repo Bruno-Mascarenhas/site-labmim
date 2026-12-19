@@ -45,5 +45,10 @@
     "purgecss": "^8.0.0",
     "stylelint": "^17.16.0",
     "stylelint-config-standard": "^40.0.0"
+  },
+  "overrides": {
+    "linkinator": {
+      "glob": "^14.0.9"
+    }
   }
 }

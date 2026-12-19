@@ -64,12 +64,15 @@
   }
 
   function dataUrl(file) {
+    if (typeof file !== "string" || !/^[a-z0-9_][a-z0-9_-]*\.json$/i.test(file)) {
+      throw new Error("Nome de arquivo de climatologia inválido.");
+    }
     const version = state.manifest ? `?v=${encodeURIComponent(state.manifest.version)}` : "";
     return `${state.base}/${file}${version}`;
   }
 
   async function fetchJson(url) {
-    const response = await fetch(url, { cache: "no-cache" });
+    const response = await fetch(url, { cache: "no-cache", mode: "same-origin", redirect: "error" });
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
     return response.json();
   }
